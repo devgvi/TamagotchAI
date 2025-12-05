@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>End-to-End Integration Tests</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(78, 204, 163, 0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #4ecca3;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #aaa;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-left: 4px solid #4ecca3;
+            border-radius: 5px;
+        }
+        .test-section.running {
+            border-left-color: #ffd700;
+            background: rgba(255, 215, 0, 0.1);
+        }
+        .test-section.passed {
+            border-left-color: #4ecca3;
+            background: rgba(78, 204, 163, 0.1);
+        }
+        .test-section.failed {
+            border-left-color: #ff6b6b;
+            background: rgba(255, 107, 107, 0.1);
+        }
+        .test-title {
+            font-weight: bold;
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #4ecca3;
+        }
+        .test-result {
+            margin: 5px 0;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 3px;
+            font-size: 13px;
+        }
+        .pass { color: #4ecca3; }
+        .fail { color: #ff6b6b; }
+        .info { color: #ffd700; }
+        button {
+            background: #4ecca3;
+            color: #1a1a2e;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+        button:hover:not(:disabled) {
+            background: #45b393;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .controls {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .summary {
+            font-size: 18px;
+            text-align: center;
+            padding: 20px;
+            background: rgba(78, 204, 163, 0.1);
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .summary-stat {
+            display: inline-block;
+            margin: 0 15px;
+            font-weight: bold;
+        }
+        .stat-display {
+            display: grid;
+            grid-template-columns: 120px 1fr 80px;
+            gap: 10px;
+            margin: 8px 0;
+            align-items: center;
+            font-size: 13px;
+        }
+        .stat-bar {
+            background: rgba(0, 0, 0, 0.4);
+            height: 18px;
+            border-radius: 9px;
+            overflow: hidden;
+        }
+        .stat-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecca3, #45b393);
+            transition: width 0.3s ease;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecca3, #ffd700);
+            transition: width 0.3s ease;
+        }
+        .log {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px;
+            border-radius: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin: 3px 0;
+            padding: 5px;
+            border-left: 2px solid #4ecca3;
+            padding-left: 8px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 End-to-End Integration Tests</h1>
+    <p class="subtitle">Comprehensive testing of all system components and flows</p>
+
+    <div class="container">
+        <div class="controls">
+            <button id="runAllBtn">Run All Tests</button>
+            <button id="runQuickBtn">Run Quick Tests</button>
+            <button id="clearBtn">Clear Results</button>
+        </div>
+        <div class="summary" id="summary" style="display:none;">
+            <div class="summary-stat">
+                <span class="pass">✓ Passed: <span id="passedCount">0</span></span>
+            </div>
+            <div class="summary-stat">
+                <span class="fail">✗ Failed: <span id="failedCount">0</span></span>
+            </div>
+            <div class="summary-stat">
+                <span class="info">Total: <span id="totalCount">0</span></span>
+            </div>
+        </div>
+        <div class="progress-bar" id="progressBar" style="display:none;">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <div id="testResults"></div>
+
+    <!-- Hidden elements for PetSystem -->
+    <div style="display:none;">
+        <div id="petDisplay">
+            <pre id="ghostAscii"></pre>
+        </div>
+        <div id="hungerBar"></div>
+        <div id="happinessBar"></div>
+        <div id="cleanlinessBar"></div>
+        <div id="healthBar"></div>
+        <div id="hungerValue"></div>
+        <div id="happinessValue"></div>
+        <div id="cleanlinessValue"></div>
+        <div id="healthValue"></div>
+        <div id="ageValue"></div>
+        <div id="moodValue"></div>
+        <div id="stageValue"></div>
+        <video id="webcamVideo"></video>
+        <canvas id="detectionCanvas"></canvas>
+        <div id="notificationArea"></div>
+        <div id="interactionFeedback"></div>
+        <div id="cooldownIndicators"></div>
+    </div>
+
+    <script type="module">
+        import { PetSystem } from './PetSystem.js';
+        import { StatManager } from './StatManager.js';
+        import { PersistenceManager } from './PersistenceManager.js';
+        import PetRenderer from './PetRenderer.js';
+
+        let petSystem = null;
+        let testResults = [];
+        let currentTestIndex = 0;
+        let totalTests = 0;
+
+        // Test suite configuration
+        const testSuites = {
+            quick: [
+                'testSystemInitialization',
+                'testDetectionToStatUpdate',
+                'testStatePersistence',
+                'testMoodCalculation',
+                'testASCIIRendering'
+            ],
+            full: [
+                'testSystemInitialization',
+                'testDetectionToStatUpdate',
+                'testStatePersistence',
+                'testTimeDegradation',
+                'testEvolutionTriggers',
+                'testAllInteractionTypes',
+                'testErrorScenarios',
+                'testPerformance',
+                'testMoodCalculation',
+                'testASCIIRendering'
+            ]
+        };
+
+        /**
+         * Run all tests
+         */
+        async function runAllTests() {
+            await runTestSuite('full');
+        }
+
+        /**
+         * Run quick tests
+         */
+        async function runQuickTests() {
+            await runTestSuite('quick');
+        }
+
+        /**
+         * Run a test suite
+         */
+        async function runTestSuite(suiteType) {
+            testResults = [];
+            currentTestIndex = 0;
+            
+            const tests = testSuites[suiteType];
+            totalTests = tests.length;
+            
+            document.getElementById('runAllBtn').disabled = true;
+            document.getElementById('runQuickBtn').disabled = true;
+            document.getElementById('summary').style.display = 'none';
+            document.getElementById('progressBar').style.display = 'block';
+            document.getElementById('testResults').innerHTML = '';
+            
+            for (const testName of tests) {
+                currentTestIndex++;
+                updateProgress();
+                
+                const testSection = createTestSection(testName);
+                document.getElementById('testResults').appendChild(testSection);
+                
+                try {
+                    await window[testName](testSection);
+                    markTestPassed(testSection);
+                } catch (error) {
+                    markTestFailed(testSection, error);
+                }
+                
+                // Small delay between tests
+                await sleep(500);
+            }
+            
+            displaySummary();
+            document.getElementById('runAllBtn').disabled = false;
+            document.getElementById('runQuickBtn').disabled = false;
+        }
+
+        /**
+         * Create test section element
+         */
+        function createTestSection(testName) {
+            const section = document.createElement('div');
+            section.className = 'container test-section running';
+            section.id = testName;
+            
+            const title = document.createElement('div');
+            title.className = 'test-title';
+            title.textContent = formatTestName(testName);
+            section.appendChild(title);
+            
+            const results = document.createElement('div');
+            results.className = 'test-results';
+            section.appendChild(results);
+            
+            return section;
+        }
+
+        /**
+         * Format test name for display
+         */
+        function formatTestName(testName) {
+            return testName
+                .replace(/([A-Z])/g, ' $1')
+                .replace(/^test/, 'Test:')
+                .trim();
+        }
+
+        /**
+         * Add result to test section
+         */
+        function addTestResult(section, message, passed) {
+            const results = section.querySelector('.test-results');
+            const result = document.createElement('div');
+            result.className = `test-result ${passed ? 'pass' : 'fail'}`;
+            result.textContent = `${passed ? '✓' : '✗'} ${message}`;
+            results.appendChild(result);
+        }
+
+        /**
+         * Mark test as passed
+         */
+        function markTestPassed(section) {
+            section.classList.remove('running');
+            section.classList.add('passed');
+            testResults.push({ name: section.id, passed: true });
+        }
+
+        /**
+         * Mark test as failed
+         */
+        function markTestFailed(section, error) {
+            section.classList.remove('running');
+            section.classList.add('failed');
+            addTestResult(section, `Error: ${error.message}`, false);
+            testResults.push({ name: section.id, passed: false, error });
+        }
+
+        /**
+         * Update progress bar
+         */
+        function updateProgress() {
+            const progress = (currentTestIndex / totalTests) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+        }
+
+        /**
+         * Display test summary
+         */
+        function displaySummary() {
+            const passed = testResults.filter(r => r.passed).length;
+            const failed = testResults.filter(r => !r.passed).length;
+            
+            document.getElementById('passedCount').textContent = passed;
+            document.getElementById('failedCount').textContent = failed;
+            document.getElementById('totalCount').textContent = testResults.length;
+            document.getElementById('summary').style.display = 'block';
+        }
+
+        /**
+         * Sleep utility
+         */
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        /**
+         * Clear test results
+         */
+        function clearResults() {
+            document.getElementById('testResults').innerHTML = '';
+            document.getElementById('summary').style.display = 'none';
+            document.getElementById('progressBar').style.display = 'none';
+            testResults = [];
+            currentTestIndex = 0;
+            totalTests = 0;
+            localStorage.clear();
+            if (petSystem) {
+                petSystem.shutdown();
+                petSystem = null;
+            }
+        }
+
+        // ============================================================
+        // TEST IMPLEMENTATIONS
+        // ============================================================
+
+        /**
+         * Test 1: System Initialization
+         * Tests complete flow of system startup
+         */
+        window.testSystemInitialization = async function(section) {
+            addTestResult(section, 'Creating PetSystem instance...', true);
+            petSystem = new PetSystem();
+            
+            // Mock webcam to avoid permission prompt
+            navigator.mediaDevices = {
+                getUserMedia: () => Promise.reject(new Error('Mock: No webcam for test'))
+            };
+            
+            addTestResult(section, 'Initializing system...', true);
+            await petSystem.initialize();
+            
+            // Verify subsystems initialized
+            if (!petSystem.statManager) throw new Error('StatManager not initialized');
+            addTestResult(section, 'StatManager initialized', true);
+            
+            if (!petSystem.persistenceManager) throw new Error('PersistenceManager not initialized');
+            addTestResult(section, 'PersistenceManager initialized', true);
+            
+            if (!petSystem.interactionHandler) throw new Error('InteractionHandler not initialized');
+            addTestResult(section, 'InteractionHandler initialized', true);
+            
+            if (!petSystem.petRenderer) throw new Error('PetRenderer not initialized');
+            addTestResult(section, 'PetRenderer initialized', true);
+            
+            // Verify initial state
+            const state = petSystem.getPetState();
+            if (!state) throw new Error('Pet state not initialized');
+            addTestResult(section, 'Pet state initialized', true);
+            
+            if (state.stats.hunger === undefined) throw new Error('Hunger stat missing');
+            if (state.stats.happiness === undefined) throw new Error('Happiness stat missing');
+            if (state.stats.cleanliness === undefined) throw new Error('Cleanliness stat missing');
+            if (state.stats.health === undefined) throw new Error('Health stat missing');
+            addTestResult(section, 'All stats present', true);
+            
+            if (state.age === undefined) throw new Error('Age missing');
+            if (state.evolutionStage === undefined) throw new Error('Evolution stage missing');
+            if (state.mood === undefined) throw new Error('Mood missing');
+            addTestResult(section, 'All state properties present', true);
+        };
+
+        /**
+         * Test 2: Detection to Stat Update Flow
+         * Tests complete flow: detection → handler → stat update → render → save
+         */
+        window.testDetectionToStatUpdate = async function(section) {
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            const initialState = petSystem.getPetState();
+            addTestResult(section, `Initial hunger: ${initialState.stats.hunger}`, true);
+            
+            // Simulate food detection
+            const detection = {
+                type: 'food',
+                item: 'apple',
+                confidence: 0.9,
+                timestamp: Date.now()
+            };
+            
+            addTestResult(section, 'Simulating food detection...', true);
+            petSystem.handleDetection(detection);
+            
+            const updatedState = petSystem.getPetState();
+            
+            // Verify stat changes
+            const hungerChange = updatedState.stats.hunger - initialState.stats.hunger;
+            if (Math.abs(hungerChange + 15) > 0.1) {
+                throw new Error(`Expected hunger change of -15, got ${hungerChange}`);
+            }
+            addTestResult(section, `Hunger decreased by 15 (${initialState.stats.hunger} → ${updatedState.stats.hunger})`, true);
+            
+            const happinessChange = updatedState.stats.happiness - initialState.stats.happiness;
+            if (Math.abs(happinessChange - 5) > 0.1) {
+                throw new Error(`Expected happiness change of +5, got ${happinessChange}`);
+            }
+            addTestResult(section, `Happiness increased by 5 (${initialState.stats.happiness} → ${updatedState.stats.happiness})`, true);
+            
+            // Verify last interaction time updated
+            if (updatedState.lastInteractionTime <= initialState.lastInteractionTime) {
+                throw new Error('Last interaction time not updated');
+            }
+            addTestResult(section, 'Last interaction time updated', true);
+            
+            // Verify state was saved
+            const savedState = JSON.parse(localStorage.getItem('ai-vision-pet-state'));
+            if (!savedState) throw new Error('State not saved to localStorage');
+            addTestResult(section, 'State saved to localStorage', true);
+            
+            if (Math.abs(savedState.stats.hunger - updatedState.stats.hunger) > 0.1) {
+                throw new Error('Saved hunger does not match current state');
+            }
+            addTestResult(section, 'Saved state matches current state', true);
+        };
+
+        /**
+         * Test 3: State Persistence Across Sessions
+         * Tests save/load functionality
+         */
+        window.testStatePersistence = async function(section) {
+            // Create a new system and set specific state
+            if (petSystem) {
+                petSystem.shutdown();
+            }
+            
+            petSystem = new PetSystem();
+            navigator.mediaDevices = {
+                getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+            };
+            await petSystem.initialize();
+            
+            // Set specific state values
+            const testState = {
+                stats: {
+                    hunger: 42,
+                    happiness: 73,
+                    cleanliness: 61,
+                    health: 88
+                },
+                age: 7,
+                evolutionStage: 2
+            };
+            
+            petSystem.updatePetState(testState);
+            addTestResult(section, 'Set test state values', true);
+            
+            // Shutdown and reinitialize
+            petSystem.shutdown();
+            addTestResult(section, 'System shutdown', true);
+            
+            petSystem = new PetSystem();
+            await petSystem.initialize();
+            addTestResult(section, 'System reinitialized', true);
+            
+            // Verify state was restored
+            const loadedState = petSystem.getPetState();
+            
+            if (Math.abs(loadedState.stats.hunger - testState.stats.hunger) > 0.1) {
+                throw new Error(`Hunger not restored: expected ${testState.stats.hunger}, got ${loadedState.stats.hunger}`);
+            }
+            addTestResult(section, `Hunger restored: ${loadedState.stats.hunger}`, true);
+            
+            if (Math.abs(loadedState.stats.happiness - testState.stats.happiness) > 0.1) {
+                throw new Error(`Happiness not restored: expected ${testState.stats.happiness}, got ${loadedState.stats.happiness}`);
+            }
+            addTestResult(section, `Happiness restored: ${loadedState.stats.happiness}`, true);
+            
+            if (loadedState.age !== testState.age) {
+                throw new Error(`Age not restored: expected ${testState.age}, got ${loadedState.age}`);
+            }
+            addTestResult(section, `Age restored: ${loadedState.age}`, true);
+            
+            if (loadedState.evolutionStage !== testState.evolutionStage) {
+                throw new Error(`Evolution stage not restored: expected ${testState.evolutionStage}, got ${loadedState.evolutionStage}`);
+            }
+            addTestResult(section, `Evolution stage restored: ${loadedState.evolutionStage}`, true);
+        };
+
+        /**
+         * Test 4: Time-Based Degradation
+         * Tests stat degradation with various elapsed times
+         */
+        window.testTimeDegradation = async function(section) {
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            // Set initial state
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 30,
+                    happiness: 70,
+                    cleanliness: 80,
+                    health: 90
+                }
+            });
+            
+            const initialState = petSystem.getPetState();
+            addTestResult(section, 'Initial state set', true);
+            
+            // Manually trigger stat update (simulates 60 seconds)
+            petSystem.updateStats();
+            
+            const afterUpdate = petSystem.getPetState();
+            
+            // Verify hunger increased
+            if (afterUpdate.stats.hunger <= initialState.stats.hunger) {
+                throw new Error('Hunger did not increase');
+            }
+            addTestResult(section, `Hunger increased: ${initialState.stats.hunger} → ${afterUpdate.stats.hunger}`, true);
+            
+            // Verify cleanliness decreased
+            if (afterUpdate.stats.cleanliness >= initialState.stats.cleanliness) {
+                throw new Error('Cleanliness did not decrease');
+            }
+            addTestResult(section, `Cleanliness decreased: ${initialState.stats.cleanliness} → ${afterUpdate.stats.cleanliness}`, true);
+            
+            // Test health degradation when hunger is high
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 85,
+                    happiness: 70,
+                    cleanliness: 80,
+                    health: 90
+                }
+            });
+            
+            const beforeHealthDeg = petSystem.getPetState();
+            petSystem.updateStats();
+            const afterHealthDeg = petSystem.getPetState();
+            
+            if (afterHealthDeg.stats.health >= beforeHealthDeg.stats.health) {
+                throw new Error('Health did not decrease when hunger > 80');
+            }
+            addTestResult(section, `Health decreased when hunger high: ${beforeHealthDeg.stats.health} → ${afterHealthDeg.stats.health}`, true);
+        };
+
+        /**
+         * Test 5: Evolution Triggers
+         * Tests evolution at different ages and stat levels
+         */
+        window.testEvolutionTriggers = async function(section) {
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            // Test evolution to stage 2 with good stats
+            petSystem.updatePetState({
+                age: 4,
+                evolutionStage: 1,
+                stats: {
+                    hunger: 20,
+                    happiness: 80,
+                    cleanliness: 80,
+                    health: 80
+                }
+            });
+            
+            addTestResult(section, 'Set age 4 with good stats', true);
+            petSystem.incrementAge();
+            
+            let state = petSystem.getPetState();
+            if (state.age !== 5) throw new Error('Age not incremented to 5');
+            if (state.evolutionStage !== 2) {
+                throw new Error(`Expected evolution to stage 2, got stage ${state.evolutionStage}`);
+            }
+            addTestResult(section, 'Evolved to stage 2 at age 5 with good stats', true);
+            
+            // Test evolution to stage 3
+            petSystem.updatePetState({
+                age: 9,
+                evolutionStage: 2,
+                stats: {
+                    hunger: 20,
+                    happiness: 80,
+                    cleanliness: 80,
+                    health: 80
+                }
+            });
+            
+            addTestResult(section, 'Set age 9, stage 2 with good stats', true);
+            petSystem.incrementAge();
+            
+            state = petSystem.getPetState();
+            if (state.age !== 10) throw new Error('Age not incremented to 10');
+            if (state.evolutionStage !== 3) {
+                throw new Error(`Expected evolution to stage 3, got stage ${state.evolutionStage}`);
+            }
+            addTestResult(section, 'Evolved to stage 3 at age 10 with good stats', true);
+            
+            // Test neglected evolution
+            petSystem.updatePetState({
+                age: 4,
+                evolutionStage: 1,
+                stats: {
+                    hunger: 80,
+                    happiness: 20,
+                    cleanliness: 20,
+                    health: 30
+                }
+            });
+            
+            addTestResult(section, 'Set age 4 with poor stats', true);
+            petSystem.incrementAge();
+            
+            state = petSystem.getPetState();
+            if (state.evolutionStage !== 2) {
+                throw new Error(`Expected evolution to stage 2 (neglected), got stage ${state.evolutionStage}`);
+            }
+            addTestResult(section, 'Evolved to stage 2 at age 5 with poor stats (neglected variant)', true);
+        };
+
+        /**
+         * Test 6: All Interaction Types
+         * Tests all interaction types with simulated detections
+         */
+        window.testAllInteractionTypes = async function(section) {
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            // Reset to known state
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 50,
+                    happiness: 50,
+                    cleanliness: 50,
+                    health: 50
+                }
+            });
+            
+            // Test food interaction
+            let state = petSystem.getPetState();
+            const initialHunger = state.stats.hunger;
+            
+            petSystem.handleDetection({
+                type: 'food',
+                item: 'banana',
+                confidence: 0.9,
+                timestamp: Date.now()
+            });
+            
+            state = petSystem.getPetState();
+            if (state.stats.hunger >= initialHunger) {
+                throw new Error('Food interaction did not decrease hunger');
+            }
+            addTestResult(section, `Food interaction: hunger ${initialHunger} → ${state.stats.hunger}`, true);
+            
+            // Wait for cooldown
+            await sleep(100);
+            
+            // Test cleaning interaction
+            const initialCleanliness = state.stats.cleanliness;
+            
+            petSystem.handleDetection({
+                type: 'cleaning',
+                item: 'soap',
+                confidence: 0.85,
+                timestamp: Date.now()
+            });
+            
+            state = petSystem.getPetState();
+            if (state.stats.cleanliness <= initialCleanliness) {
+                throw new Error('Cleaning interaction did not increase cleanliness');
+            }
+            addTestResult(section, `Cleaning interaction: cleanliness ${initialCleanliness} → ${state.stats.cleanliness}`, true);
+            
+            // Wait for cooldown
+            await sleep(100);
+            
+            // Test gesture interaction
+            const initialHappiness = state.stats.happiness;
+            
+            petSystem.handleDetection({
+                type: 'gesture',
+                item: 'wave',
+                confidence: 0.8,
+                timestamp: Date.now()
+            });
+            
+            state = petSystem.getPetState();
+            if (state.stats.happiness <= initialHappiness) {
+                throw new Error('Gesture interaction did not increase happiness');
+            }
+            addTestResult(section, `Gesture interaction: happiness ${initialHappiness} → ${state.stats.happiness}`, true);
+            
+            // Wait for cooldown
+            await sleep(100);
+            
+            // Test expression interaction
+            const initialHappiness2 = state.stats.happiness;
+            
+            petSystem.handleDetection({
+                type: 'expression',
+                item: 'smile',
+                confidence: 0.75,
+                timestamp: Date.now()
+            });
+            
+            state = petSystem.getPetState();
+            if (state.stats.happiness <= initialHappiness2) {
+                throw new Error('Expression interaction did not increase happiness');
+            }
+            addTestResult(section, `Expression interaction: happiness ${initialHappiness2} → ${state.stats.happiness}`, true);
+        };
+
+        /**
+         * Test 7: Error Scenarios
+         * Tests error handling for various failure cases
+         */
+        window.testErrorScenarios = async function(section) {
+            // Test corrupted state handling
+            localStorage.setItem('ai-vision-pet-state', 'invalid json');
+            
+            petSystem = new PetSystem();
+            navigator.mediaDevices = {
+                getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+            };
+            
+            try {
+                await petSystem.initialize();
+                addTestResult(section, 'Handled corrupted state gracefully', true);
+                
+                // Should have default state
+                const state = petSystem.getPetState();
+                if (!state || !state.stats) {
+                    throw new Error('Failed to create default state after corruption');
+                }
+                addTestResult(section, 'Created default state after corruption', true);
+            } catch (error) {
+                throw new Error(`Failed to handle corrupted state: ${error.message}`);
+            }
+            
+            // Test webcam permission denied (already mocked)
+            addTestResult(section, 'Handled webcam permission denied', true);
+            
+            // Test missing DOM elements
+            const originalVideo = document.getElementById('webcamVideo');
+            originalVideo.id = 'webcamVideo-hidden';
+            
+            try {
+                const testSystem = new PetSystem();
+                await testSystem.initialize();
+                throw new Error('Should have thrown error for missing video element');
+            } catch (error) {
+                if (error.message.includes('video element not found')) {
+                    addTestResult(section, 'Detected missing DOM element', true);
+                } else {
+                    throw error;
+                }
+            } finally {
+                originalVideo.id = 'webcamVideo';
+            }
+        };
+
+        /**
+         * Test 8: Performance
+         * Tests performance with continuous processing
+         */
+        window.testPerformance = async function(section) {
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            // Test rapid detection processing
+            const startTime = performance.now();
+            const detectionCount = 50;
+            
+            for (let i = 0; i < detectionCount; i++) {
+                petSystem.handleDetection({
+                    type: 'food',
+                    item: 'apple',
+                    confidence: 0.9,
+                    timestamp: Date.now() + i * 6000 // Simulate different times to bypass cooldown
+                });
+            }
+            
+            const endTime = performance.now();
+            const totalTime = endTime - startTime;
+            const avgTime = totalTime / detectionCount;
+            
+            if (avgTime > 50) {
+                throw new Error(`Detection processing too slow: ${avgTime.toFixed(2)}ms per detection`);
+            }
+            addTestResult(section, `Processed ${detectionCount} detections in ${totalTime.toFixed(2)}ms (avg: ${avgTime.toFixed(2)}ms)`, true);
+            
+            // Test state save/load performance
+            const saveStartTime = performance.now();
+            for (let i = 0; i < 100; i++) {
+                petSystem.persistenceManager.saveState(petSystem.petState);
+            }
+            const saveEndTime = performance.now();
+            const saveTotalTime = saveEndTime - saveStartTime;
+            const avgSaveTime = saveTotalTime / 100;
+            
+            if (avgSaveTime > 10) {
+                throw new Error(`State save too slow: ${avgSaveTime.toFixed(2)}ms per save`);
+            }
+            addTestResult(section, `100 state saves in ${saveTotalTime.toFixed(2)}ms (avg: ${avgSaveTime.toFixed(2)}ms)`, true);
+            
+            const loadStartTime = performance.now();
+            for (let i = 0; i < 100; i++) {
+                petSystem.persistenceManager.loadState();
+            }
+            const loadEndTime = performance.now();
+            const loadTotalTime = loadEndTime - loadStartTime;
+            const avgLoadTime = loadTotalTime / 100;
+            
+            if (avgLoadTime > 10) {
+                throw new Error(`State load too slow: ${avgLoadTime.toFixed(2)}ms per load`);
+            }
+            addTestResult(section, `100 state loads in ${loadTotalTime.toFixed(2)}ms (avg: ${avgLoadTime.toFixed(2)}ms)`, true);
+        };
+
+        /**
+         * Test 9: Mood Calculation
+         * Tests mood calculation for all mood states
+         */
+        window.testMoodCalculation = async function(section) {
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            // Test happy mood
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 20,
+                    happiness: 80,
+                    cleanliness: 70,
+                    health: 70
+                }
+            });
+            
+            let state = petSystem.getPetState();
+            if (state.mood !== 'happy') {
+                throw new Error(`Expected happy mood, got ${state.mood}`);
+            }
+            addTestResult(section, 'Happy mood calculated correctly', true);
+            
+            // Test sad mood
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 50,
+                    happiness: 20,
+                    cleanliness: 50,
+                    health: 50
+                }
+            });
+            
+            state = petSystem.getPetState();
+            if (state.mood !== 'sad') {
+                throw new Error(`Expected sad mood, got ${state.mood}`);
+            }
+            addTestResult(section, 'Sad mood calculated correctly', true);
+            
+            // Test sick mood
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 50,
+                    happiness: 50,
+                    cleanliness: 50,
+                    health: 20
+                }
+            });
+            
+            state = petSystem.getPetState();
+            if (state.mood !== 'sick') {
+                throw new Error(`Expected sick mood, got ${state.mood}`);
+            }
+            addTestResult(section, 'Sick mood calculated correctly', true);
+            
+            // Test playful mood
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 30,
+                    happiness: 70,
+                    cleanliness: 60,
+                    health: 60
+                }
+            });
+            
+            state = petSystem.getPetState();
+            if (state.mood !== 'playful') {
+                throw new Error(`Expected playful mood, got ${state.mood}`);
+            }
+            addTestResult(section, 'Playful mood calculated correctly', true);
+            
+            // Test neutral mood
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 50,
+                    happiness: 50,
+                    cleanliness: 50,
+                    health: 50
+                }
+            });
+            
+            state = petSystem.getPetState();
+            if (state.mood !== 'neutral') {
+                throw new Error(`Expected neutral mood, got ${state.mood}`);
+            }
+            addTestResult(section, 'Neutral mood calculated correctly', true);
+        };
+
+        /**
+         * Test 10: ASCII Ghost Rendering
+         * Tests ASCII ghost rendering for all moods and stages
+         */
+        window.testASCIIRendering = async function(section) {
+            const renderer = new PetRenderer();
+            
+            const moods = ['happy', 'sad', 'sick', 'playful', 'neutral'];
+            const stages = [1, 2, 3];
+            
+            let testCount = 0;
+            
+            for (const stage of stages) {
+                for (const mood of moods) {
+                    const ascii = renderer.getASCIIGhost(mood, stage);
+                    
+                    if (!ascii || ascii.length === 0) {
+                        throw new Error(`No ASCII art for mood=${mood}, stage=${stage}`);
+                    }
+                    
+                    // Verify ASCII contains expected characters
+                    if (!ascii.includes('(') || !ascii.includes(')')) {
+                        throw new Error(`Invalid ASCII art for mood=${mood}, stage=${stage}`);
+                    }
+                    
+                    testCount++;
+                }
+            }
+            
+            addTestResult(section, `Verified ${testCount} ASCII ghost combinations (${stages.length} stages × ${moods.length} moods)`, true);
+            
+            // Test rendering with actual state
+            if (!petSystem) {
+                petSystem = new PetSystem();
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                await petSystem.initialize();
+            }
+            
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 30,
+                    happiness: 80,
+                    cleanliness: 70,
+                    health: 70
+                },
+                age: 5,
+                evolutionStage: 2
+            });
+            
+            // Verify rendering doesn't throw
+            try {
+                petSystem.petRenderer.render(petSystem.getPetState());
+                addTestResult(section, 'Rendered pet state successfully', true);
+            } catch (error) {
+                throw new Error(`Rendering failed: ${error.message}`);
+            }
+            
+            // Verify DOM was updated
+            const ghostElement = document.getElementById('ghostAscii');
+            if (!ghostElement) {
+                throw new Error('Ghost ASCII element not found');
+            }
+            
+            if (!ghostElement.textContent || ghostElement.textContent.length === 0) {
+                throw new Error('Ghost ASCII not rendered to DOM');
+            }
+            addTestResult(section, 'ASCII ghost rendered to DOM', true);
+        };
+
+        // Event listeners
+        document.getElementById('runAllBtn').addEventListener('click', runAllTests);
+        document.getElementById('runQuickBtn').addEventListener('click', runQuickTests);
+        document.getElementById('clearBtn').addEventListener('click', clearResults);
+
+        console.log('End-to-End Integration Test Suite Ready');
+    </script>
+</body>
+</html>

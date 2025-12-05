@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visual Test - Pet Renderer</title>
+    <link rel="stylesheet" href="../styles.css">
+    <style>
+        .test-controls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+        .test-controls button {
+            margin: 5px;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+        }
+        .test-controls button:hover {
+            background: #764ba2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>👻 AI Vision Pet</h1>
+            <p class="subtitle">Your Virtual Ghost Companion</p>
+        </header>
+
+        <main class="main-content">
+            <div class="pet-section">
+                <div class="pet-display" id="petDisplay">
+                    <div class="ghost-container">
+                        <pre id="ghostAscii" class="ghost-ascii">  .----.
+ ( ^  ^ )
+ (  \/  )
+  \    /
+   \  /
+    \/</pre>
+                    </div>
+                </div>
+                <div class="pet-name-section">
+                    <p class="pet-name">Your Ghost Pet</p>
+                </div>
+            </div>
+
+            <aside class="stats-panel">
+                <h2>📊 Pet Stats</h2>
+                <div class="stats-container">
+                    <div class="stat-item">
+                        <label class="stat-label">
+                            <span class="stat-icon">🍔</span>
+                            <span>Hunger</span>
+                        </label>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar">
+                                <div class="stat-fill hunger-fill" id="hungerBar" style="width: 45%"></div>
+                            </div>
+                            <span class="stat-value" id="hungerValue">45</span>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <label class="stat-label">
+                            <span class="stat-icon">😊</span>
+                            <span>Happiness</span>
+                        </label>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar">
+                                <div class="stat-fill happiness-fill" id="happinessBar" style="width: 75%"></div>
+                            </div>
+                            <span class="stat-value" id="happinessValue">75</span>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <label class="stat-label">
+                            <span class="stat-icon">🧼</span>
+                            <span>Cleanliness</span>
+                        </label>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar">
+                                <div class="stat-fill cleanliness-fill" id="cleanlinessBar" style="width: 60%"></div>
+                            </div>
+                            <span class="stat-value" id="cleanlinessValue">60</span>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <label class="stat-label">
+                            <span class="stat-icon">❤️</span>
+                            <span>Health</span>
+                        </label>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar">
+                                <div class="stat-fill health-fill" id="healthBar" style="width: 85%"></div>
+                            </div>
+                            <span class="stat-value" id="healthValue">85</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="pet-info">
+                    <div class="info-item">
+                        <span class="info-label">⏰ Age:</span>
+                        <span class="info-value" id="ageValue">3 hours</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">💭 Mood:</span>
+                        <span class="info-value mood-badge" id="moodValue">happy</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">⭐ Stage:</span>
+                        <span class="info-value" id="stageValue">2</span>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <div class="cooldown-indicators" id="cooldownIndicators">
+            <div class="cooldown-indicator ready" id="foodCooldown">
+                <span class="cooldown-icon">🍔</span>
+                <span class="cooldown-label">Food</span>
+                <span class="cooldown-time" id="foodCooldownTime"></span>
+            </div>
+            <div class="cooldown-indicator cooldown" id="cleanCooldown">
+                <span class="cooldown-icon">🧼</span>
+                <span class="cooldown-label">Clean</span>
+                <span class="cooldown-time" id="cleanCooldownTime">3s</span>
+            </div>
+            <div class="cooldown-indicator ready" id="playCooldown">
+                <span class="cooldown-icon">👋</span>
+                <span class="cooldown-label">Play</span>
+                <span class="cooldown-time" id="playCooldownTime"></span>
+            </div>
+            <div class="cooldown-indicator ready" id="affectionCooldown">
+                <span class="cooldown-icon">💕</span>
+                <span class="cooldown-label">Affection</span>
+                <span class="cooldown-time" id="affectionCooldownTime"></span>
+            </div>
+        </div>
+
+        <section class="webcam-section">
+            <h2>📹 Webcam Feed</h2>
+            <p class="webcam-instructions">Show food, cleaning items, or gestures to interact with your pet!</p>
+            <div class="webcam-container">
+                <video id="webcamVideo" style="background: #333; min-height: 300px;"></video>
+                <canvas id="detectionCanvas"></canvas>
+            </div>
+        </section>
+
+        <div class="interaction-feedback" id="interactionFeedback">
+            <p id="feedbackMessage" class="feedback-message">Fed apple 🍎 (+15 hunger, +5 happiness)</p>
+        </div>
+
+        <div class="notification-area" id="notificationArea">
+            <div class="notification success">
+                <span class="notification-icon">✅</span>
+                <span class="notification-message">Pet is happy!</span>
+                <button class="notification-close">×</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="test-controls">
+        <h3>Test Controls</h3>
+        <button onclick="testAnimation('bounce')">Bounce Animation</button>
+        <button onclick="testAnimation('wiggle')">Wiggle Animation</button>
+        <button onclick="testAnimation('happy')">Happy Animation</button>
+        <button onclick="testStatChange()">Test Stat Change</button>
+        <button onclick="testNotification()">Test Notification</button>
+        <button onclick="testFloatingText()">Test Floating Text</button>
+    </div>
+
+    <script>
+        function testAnimation(type) {
+            const ghost = document.getElementById('petDisplay');
+            ghost.classList.remove('ghost-bounce', 'ghost-wiggle', 'ghost-happy');
+            setTimeout(() => {
+                ghost.classList.add('ghost-' + type);
+            }, 10);
+            setTimeout(() => {
+                ghost.classList.remove('ghost-' + type);
+            }, 600);
+        }
+
+        function testStatChange() {
+            const hungerBar = document.getElementById('hungerBar');
+            const hungerValue = document.getElementById('hungerValue');
+            const newValue = Math.floor(Math.random() * 100);
+            hungerBar.style.width = newValue + '%';
+            hungerValue.textContent = newValue;
+            hungerBar.parentElement.classList.add('stat-change');
+            setTimeout(() => {
+                hungerBar.parentElement.classList.remove('stat-change');
+            }, 500);
+        }
+
+        function testNotification() {
+            const notificationArea = document.getElementById('notificationArea');
+            const types = ['success', 'error', 'warning', 'info'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const messages = {
+                success: '✅ Great job!',
+                error: '❌ Something went wrong',
+                warning: '⚠️ Be careful!',
+                info: 'ℹ️ Did you know?'
+            };
+            
+            const notification = document.createElement('div');
+            notification.className = 'notification ' + type;
+            notification.innerHTML = `
+                <span class="notification-icon">${messages[type].split(' ')[0]}</span>
+                <span class="notification-message">${messages[type].substring(3)}</span>
+                <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+            `;
+            notificationArea.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.classList.add('notification-fade-out');
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        function testFloatingText() {
+            const petDisplay = document.getElementById('petDisplay');
+            const rect = petDisplay.getBoundingClientRect();
+            const floatingText = document.createElement('div');
+            floatingText.className = 'floating-text';
+            floatingText.textContent = '+15 ❤️';
+            floatingText.style.left = (rect.left + rect.width / 2) + 'px';
+            floatingText.style.top = (rect.top + rect.height / 2) + 'px';
+            floatingText.style.color = '#2ecc71';
+            document.body.appendChild(floatingText);
+            
+            setTimeout(() => {
+                floatingText.remove();
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

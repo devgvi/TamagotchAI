@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolution System Test</title>
+    <style>
+        body {
+            font-family: 'Courier New', monospace;
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+        }
+        .stat-display {
+            display: grid;
+            grid-template-columns: 150px 1fr 100px;
+            gap: 10px;
+            margin: 10px 0;
+            align-items: center;
+        }
+        .stat-label {
+            font-weight: bold;
+        }
+        .stat-bar {
+            background: rgba(0, 0, 0, 0.3);
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .stat-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #4ecca3, #45b393);
+            transition: width 0.3s ease;
+        }
+        .stat-value {
+            text-align: right;
+            font-weight: bold;
+        }
+        button {
+            background: #4ecca3;
+            color: #1a1a2e;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #45b393;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .evolution-display {
+            text-align: center;
+            font-size: 24px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        .evolution-stage {
+            font-size: 48px;
+            font-weight: bold;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        .log {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 5px;
+            max-height: 250px;
+            overflow-y: auto;
+            font-size: 13px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 8px;
+            border-left: 3px solid #4ecca3;
+            padding-left: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+        }
+        .log-entry.evolution {
+            border-left-color: #ffd700;
+            background: rgba(255, 215, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            font-size: 36px;
+        }
+        h2 {
+            margin-top: 0;
+            color: #ffd700;
+        }
+        .test-scenario {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🌟 Evolution System Test 🌟</h1>
+    
+    <div class="container">
+        <h2>Current Pet Status</h2>
+        <div class="evolution-display">
+            <div>Evolution Stage</div>
+            <div class="evolution-stage" id="evolutionStage">1</div>
+            <div>Age: <span id="ageDisplay">0</span> hours</div>
+        </div>
+        
+        <div class="stat-display">
+            <div class="stat-label">Hunger:</div>
+            <div class="stat-bar"><div class="stat-fill" id="hungerBar" style="width: 50%"></div></div>
+            <div class="stat-value" id="hunger">50</div>
+            
+            <div class="stat-label">Happiness:</div>
+            <div class="stat-bar"><div class="stat-fill" id="happinessBar" style="width: 50%"></div></div>
+            <div class="stat-value" id="happiness">50</div>
+            
+            <div class="stat-label">Cleanliness:</div>
+            <div class="stat-bar"><div class="stat-fill" id="cleanlinessBar" style="width: 50%"></div></div>
+            <div class="stat-value" id="cleanliness">50</div>
+            
+            <div class="stat-label">Health:</div>
+            <div class="stat-bar"><div class="stat-fill" id="healthBar" style="width: 50%"></div></div>
+            <div class="stat-value" id="health">50</div>
+        </div>
+        
+        <div style="margin-top: 15px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 5px;">
+            <strong>Mood:</strong> <span id="mood">neutral</span> | 
+            <strong>Avg Stats:</strong> <span id="avgStats">50.0</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>Test Scenarios</h2>
+        <div class="test-scenario">
+            <strong>Scenario 1:</strong> Well-cared pet (avg stats > 70) at age 5 → Should evolve to Stage 2 (normal)
+        </div>
+        <div class="test-scenario">
+            <strong>Scenario 2:</strong> Neglected pet (avg stats < 40) at age 5 → Should evolve to Stage 2 (neglected)
+        </div>
+        <div class="test-scenario">
+            <strong>Scenario 3:</strong> Well-cared pet at age 10 → Should evolve to Stage 3 (normal)
+        </div>
+        
+        <button id="initBtn">Initialize System</button>
+        <button id="scenario1Btn" disabled>Test Scenario 1 (Good Care)</button>
+        <button id="scenario2Btn" disabled>Test Scenario 2 (Neglected)</button>
+        <button id="scenario3Btn" disabled>Test Scenario 3 (Stage 3)</button>
+        <button id="ageBtn" disabled>Increment Age (+1)</button>
+        <button id="clearBtn">Clear Storage</button>
+    </div>
+
+    <div class="container">
+        <h2>Event Log</h2>
+        <div class="log" id="log"></div>
+    </div>
+
+    <!-- Hidden elements for PetSystem -->
+    <div style="display:none;">
+        <div id="petDisplay"></div>
+        <div id="hungerBar"></div>
+        <div id="happinessBar"></div>
+        <div id="cleanlinessBar"></div>
+        <div id="healthBar"></div>
+        <div id="hungerValue"></div>
+        <div id="happinessValue"></div>
+        <div id="cleanlinessValue"></div>
+        <div id="healthValue"></div>
+        <div id="ageValue"></div>
+        <div id="moodValue"></div>
+        <div id="stageValue"></div>
+        <video id="webcamVideo"></video>
+        <div id="notificationArea"></div>
+    </div>
+
+    <script type="module">
+        import { PetSystem } from './PetSystem.js';
+
+        let petSystem = null;
+
+        function log(message, isEvolution = false) {
+            const logDiv = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = isEvolution ? 'log-entry evolution' : 'log-entry';
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logDiv.insertBefore(entry, logDiv.firstChild);
+        }
+
+        function updateDisplay() {
+            if (!petSystem || !petSystem.petState) return;
+
+            const state = petSystem.getPetState();
+            
+            // Update stats
+            document.getElementById('hunger').textContent = state.stats.hunger.toFixed(1);
+            document.getElementById('happiness').textContent = state.stats.happiness.toFixed(1);
+            document.getElementById('cleanliness').textContent = state.stats.cleanliness.toFixed(1);
+            document.getElementById('health').textContent = state.stats.health.toFixed(1);
+            
+            // Update stat bars
+            document.getElementById('hungerBar').style.width = state.stats.hunger + '%';
+            document.getElementById('happinessBar').style.width = state.stats.happiness + '%';
+            document.getElementById('cleanlinessBar').style.width = state.stats.cleanliness + '%';
+            document.getElementById('healthBar').style.width = state.stats.health + '%';
+            
+            // Update age and stage
+            document.getElementById('ageDisplay').textContent = state.age;
+            document.getElementById('evolutionStage').textContent = state.evolutionStage;
+            document.getElementById('mood').textContent = state.mood;
+            
+            // Calculate and display average stats (adjusted for hunger)
+            const adjustedAvg = ((100 - state.stats.hunger) + state.stats.happiness + state.stats.cleanliness + state.stats.health) / 4;
+            document.getElementById('avgStats').textContent = adjustedAvg.toFixed(1);
+        }
+
+        document.getElementById('initBtn').addEventListener('click', async () => {
+            try {
+                log('Initializing Pet System...');
+                petSystem = new PetSystem();
+                
+                // Mock webcam to avoid permission prompt
+                if (navigator.mediaDevices) {
+                    navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('Webcam disabled for test'));
+                }
+
+                await petSystem.initialize();
+                log('✓ Pet System initialized successfully');
+                
+                updateDisplay();
+                
+                document.getElementById('initBtn').disabled = true;
+                document.getElementById('scenario1Btn').disabled = false;
+                document.getElementById('scenario2Btn').disabled = false;
+                document.getElementById('scenario3Btn').disabled = false;
+                document.getElementById('ageBtn').disabled = false;
+            } catch (error) {
+                log('✗ Initialization failed: ' + error.message);
+            }
+        });
+
+        document.getElementById('scenario1Btn').addEventListener('click', () => {
+            // Set up well-cared pet at age 4
+            petSystem.updatePetState({
+                age: 4,
+                evolutionStage: 1,
+                stats: {
+                    hunger: 20,  // Low hunger is good
+                    happiness: 80,
+                    cleanliness: 80,
+                    health: 80
+                }
+            });
+            log('Scenario 1: Set pet to age 4 with good stats (avg > 70)');
+            log('Click "Increment Age" to trigger evolution to Stage 2');
+            updateDisplay();
+        });
+
+        document.getElementById('scenario2Btn').addEventListener('click', () => {
+            // Set up neglected pet at age 4
+            petSystem.updatePetState({
+                age: 4,
+                evolutionStage: 1,
+                stats: {
+                    hunger: 80,  // High hunger is bad
+                    happiness: 20,
+                    cleanliness: 20,
+                    health: 30
+                }
+            });
+            log('Scenario 2: Set pet to age 4 with poor stats (avg < 40)');
+            log('Click "Increment Age" to trigger evolution to Stage 2 (neglected variant)');
+            updateDisplay();
+        });
+
+        document.getElementById('scenario3Btn').addEventListener('click', () => {
+            // Set up well-cared pet at age 9, stage 2
+            petSystem.updatePetState({
+                age: 9,
+                evolutionStage: 2,
+                stats: {
+                    hunger: 20,
+                    happiness: 80,
+                    cleanliness: 80,
+                    health: 80
+                }
+            });
+            log('Scenario 3: Set pet to age 9, stage 2 with good stats');
+            log('Click "Increment Age" to trigger evolution to Stage 3');
+            updateDisplay();
+        });
+
+        document.getElementById('ageBtn').addEventListener('click', () => {
+            const oldAge = petSystem.petState.age;
+            const oldStage = petSystem.petState.evolutionStage;
+            
+            // Manually call incrementAge to test evolution
+            petSystem.incrementAge();
+            
+            const newAge = petSystem.petState.age;
+            const newStage = petSystem.petState.evolutionStage;
+            
+            log(`Age incremented: ${oldAge} → ${newAge}`);
+            
+            if (newStage !== oldStage) {
+                log(`🌟 EVOLUTION! Pet evolved from Stage ${oldStage} to Stage ${newStage}! 🌟`, true);
+            } else {
+                log(`No evolution (current stage: ${newStage})`);
+            }
+            
+            updateDisplay();
+        });
+
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            localStorage.clear();
+            log('✓ Storage cleared');
+            location.reload();
+        });
+
+        log('Ready! Click "Initialize System" to begin testing evolution.');
+    </script>
+</body>
+</html>

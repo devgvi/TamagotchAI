@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VisionAnalyzer Demo - TensorFlow.js Setup</title>
+    <!-- TensorFlow.js and Models -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.11.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/handpose@0.0.7"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/facemesh@0.0.5"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .demo-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        .loading {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .model-status {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .model-item {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+        }
+        .model-loaded {
+            background-color: #d4edda;
+        }
+        .model-not-loaded {
+            background-color: #f8d7da;
+        }
+        #log {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 3px;
+        }
+    </style>
+</head>
+<body>
+    <h1>VisionAnalyzer Demo - TensorFlow.js Setup</h1>
+    <p>This demo tests the VisionAnalyzer initialization with TensorFlow.js models.</p>
+
+    <div class="demo-section">
+        <h2>Controls</h2>
+        <button id="initBtn" onclick="initializeAnalyzer()">Initialize VisionAnalyzer</button>
+        <button id="statusBtn" onclick="checkStatus()" disabled>Check Model Status</button>
+        <button id="startBtn" onclick="startAnalysis()" disabled>Start Analysis</button>
+        <button id="stopBtn" onclick="stopAnalysis()" disabled>Stop Analysis</button>
+    </div>
+
+    <div class="demo-section">
+        <h2>Status</h2>
+        <div id="status" class="status loading">Not initialized</div>
+    </div>
+
+    <div class="demo-section">
+        <h2>Model Status</h2>
+        <div class="model-status" id="modelStatus">
+            <div class="model-item model-not-loaded">COCO-SSD: Not loaded</div>
+            <div class="model-item model-not-loaded">HandPose: Not loaded</div>
+            <div class="model-item model-not-loaded">FaceMesh: Not loaded</div>
+            <div class="model-item model-not-loaded">Initialized: No</div>
+        </div>
+    </div>
+
+    <div class="demo-section">
+        <h2>Log</h2>
+        <div id="log"></div>
+    </div>
+
+    <script type="module">
+        import VisionAnalyzer from './VisionAnalyzer.js';
+
+        let analyzer = null;
+        const logDiv = document.getElementById('log');
+
+        function addLog(message, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        function updateStatus(message, className) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${className}`;
+        }
+
+        function updateModelStatus() {
+            if (!analyzer) return;
+            
+            const status = analyzer.getModelStatus();
+            const modelStatusDiv = document.getElementById('modelStatus');
+            
+            modelStatusDiv.innerHTML = `
+                <div class="model-item ${status.cocoSsd ? 'model-loaded' : 'model-not-loaded'}">
+                    COCO-SSD: ${status.cocoSsd ? '✓ Loaded' : '✗ Not loaded'}
+                </div>
+                <div class="model-item ${status.handPose ? 'model-loaded' : 'model-not-loaded'}">
+                    HandPose: ${status.handPose ? '✓ Loaded' : '✗ Not loaded'}
+                </div>
+                <div class="model-item ${status.faceMesh ? 'model-loaded' : 'model-not-loaded'}">
+                    FaceMesh: ${status.faceMesh ? '✓ Loaded' : '✗ Not loaded'}
+                </div>
+                <div class="model-item ${status.initialized ? 'model-loaded' : 'model-not-loaded'}">
+                    Initialized: ${status.initialized ? '✓ Yes' : '✗ No'}
+                </div>
+            `;
+        }
+
+        window.initializeAnalyzer = async function() {
+            const initBtn = document.getElementById('initBtn');
+            const statusBtn = document.getElementById('statusBtn');
+            const startBtn = document.getElementById('startBtn');
+            
+            initBtn.disabled = true;
+            updateStatus('Initializing VisionAnalyzer...', 'loading');
+            addLog('Starting initialization...');
+
+            try {
+                // Create mock video element
+                const mockVideo = document.createElement('video');
+                mockVideo.width = 640;
+                mockVideo.height = 480;
+                
+                analyzer = new VisionAnalyzer();
+                addLog('VisionAnalyzer instance created');
+                
+                // Initialize with models
+                addLog('Loading TensorFlow.js models (this may take a moment)...');
+                await analyzer.initialize(mockVideo);
+                
+                addLog('✓ VisionAnalyzer initialized successfully!');
+                updateStatus('✓ Initialized successfully', 'success');
+                updateModelStatus();
+                
+                statusBtn.disabled = false;
+                startBtn.disabled = false;
+                
+            } catch (error) {
+                addLog(`✗ Initialization failed: ${error.message}`, 'error');
+                updateStatus(`✗ Initialization failed: ${error.message}`, 'error');
+                initBtn.disabled = false;
+            }
+        };
+
+        window.checkStatus = function() {
+            if (!analyzer) {
+                addLog('No analyzer instance');
+                return;
+            }
+            
+            const status = analyzer.getModelStatus();
+            addLog(`Model Status: COCO-SSD=${status.cocoSsd}, HandPose=${status.handPose}, FaceMesh=${status.faceMesh}, Initialized=${status.initialized}`);
+            addLog(`Is Ready: ${analyzer.isReady()}`);
+            updateModelStatus();
+        };
+
+        window.startAnalysis = function() {
+            if (!analyzer) {
+                addLog('No analyzer instance');
+                return;
+            }
+            
+            try {
+                analyzer.startAnalysis((detection) => {
+                    addLog(`Detection: ${JSON.stringify(detection)}`);
+                });
+                
+                addLog('✓ Analysis started');
+                updateStatus('✓ Analysis running', 'success');
+                
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+            } catch (error) {
+                addLog(`✗ Failed to start analysis: ${error.message}`, 'error');
+            }
+        };
+
+        window.stopAnalysis = function() {
+            if (!analyzer) {
+                addLog('No analyzer instance');
+                return;
+            }
+            
+            analyzer.stopAnalysis();
+            addLog('✓ Analysis stopped');
+            updateStatus('✓ Initialized (analysis stopped)', 'success');
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+        };
+
+        // Initial log
+        addLog('Demo ready. Click "Initialize VisionAnalyzer" to begin.');
+    </script>
+</body>
+</html>

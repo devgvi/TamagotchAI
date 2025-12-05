@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detection Flow Integration Test</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #00ff00;
+            border-radius: 5px;
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            background: #2a2a2a;
+        }
+        .pass { color: #00ff00; }
+        .fail { color: #ff0000; }
+        button {
+            background: #00ff00;
+            color: #1a1a1a;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 14px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #00cc00;
+        }
+        #petDisplay {
+            font-size: 24px;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .stat-display {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Detection Flow Integration Test</h1>
+    <p>Testing Task 14: Wire up detection to interaction flow</p>
+
+    <div class="test-section">
+        <h2>Test Setup</h2>
+        <div id="petDisplay"></div>
+        <div id="hungerBar"></div>
+        <div id="happinessBar"></div>
+        <div id="cleanlinessBar"></div>
+        <div id="healthBar"></div>
+        <div id="hungerValue"></div>
+        <div id="happinessValue"></div>
+        <div id="cleanlinessValue"></div>
+        <div id="healthValue"></div>
+        <div id="ageValue"></div>
+        <div id="moodValue"></div>
+        <div id="stageValue"></div>
+        <video id="webcamVideo" style="display:none;"></video>
+        <div id="notificationArea"></div>
+        
+        <button onclick="runTests()">Run Tests</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div class="test-section">
+        <h2>Test Results</h2>
+        <div id="results"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Pet State Display</h2>
+        <div id="stateDisplay"></div>
+    </div>
+
+    <script type="module">
+        import { PetSystem } from './PetSystem.js';
+
+        let petSystem = null;
+        let testResults = [];
+
+        window.runTests = async function() {
+            testResults = [];
+            document.getElementById('results').innerHTML = '<p>Running tests...</p>';
+            
+            try {
+                // Initialize PetSystem
+                petSystem = new PetSystem();
+                
+                // Mock webcam to avoid actual camera access
+                navigator.mediaDevices = {
+                    getUserMedia: () => Promise.reject(new Error('Mock: No webcam'))
+                };
+                
+                await petSystem.initialize();
+                addResult('✓ PetSystem initialized', true);
+                
+                // Test 1: Food detection updates hunger and happiness
+                await testFoodDetection();
+                
+                // Test 2: Cleaning detection updates cleanliness
+                await testCleaningDetection();
+                
+                // Test 3: Gesture detection updates happiness
+                await testGestureDetection();
+                
+                // Test 4: Last interaction time is updated
+                await testLastInteractionTime();
+                
+                // Test 5: Mood is recalculated
+                await testMoodRecalculation();
+                
+                // Test 6: State is saved after interaction
+                await testStatePersistence();
+                
+                displayResults();
+                displayPetState();
+                
+            } catch (error) {
+                addResult('✗ Test suite failed: ' + error.message, false);
+                displayResults();
+            }
+        };
+
+        async function testFoodDetection() {
+            const initialHunger = petSystem.petState.stats.hunger;
+            const initialHappiness = petSystem.petState.stats.happiness;
+            
+            const detection = {
+                type: 'food',
+                item: 'apple',
+                confidence: 0.9,
+                timestamp: Date.now()
+            };
+            
+            petSystem.handleDetection(detection);
+            
+            const hungerChanged = petSystem.petState.stats.hunger === initialHunger - 15;
+            const happinessChanged = petSystem.petState.stats.happiness === initialHappiness + 5;
+            
+            addResult(
+                `Test 1: Food detection - Hunger: ${initialHunger} → ${petSystem.petState.stats.hunger} (expected -15), Happiness: ${initialHappiness} → ${petSystem.petState.stats.happiness} (expected +5)`,
+                hungerChanged && happinessChanged
+            );
+        }
+
+        async function testCleaningDetection() {
+            const initialCleanliness = petSystem.petState.stats.cleanliness;
+            
+            const detection = {
+                type: 'cleaning',
+                item: 'soap',
+                confidence: 0.85,
+                timestamp: Date.now()
+            };
+            
+            petSystem.handleDetection(detection);
+            
+            const cleanlinessChanged = petSystem.petState.stats.cleanliness === initialCleanliness + 20;
+            
+            addResult(
+                `Test 2: Cleaning detection - Cleanliness: ${initialCleanliness} → ${petSystem.petState.stats.cleanliness} (expected +20)`,
+                cleanlinessChanged
+            );
+        }
+
+        async function testGestureDetection() {
+            const initialHappiness = petSystem.petState.stats.happiness;
+            
+            const detection = {
+                type: 'gesture',
+                item: 'wave',
+                confidence: 0.8,
+                timestamp: Date.now()
+            };
+            
+            petSystem.handleDetection(detection);
+            
+            const happinessChanged = petSystem.petState.stats.happiness === initialHappiness + 10;
+            
+            addResult(
+                `Test 3: Gesture detection - Happiness: ${initialHappiness} → ${petSystem.petState.stats.happiness} (expected +10)`,
+                happinessChanged
+            );
+        }
+
+        async function testLastInteractionTime() {
+            const beforeTime = Date.now();
+            
+            const detection = {
+                type: 'expression',
+                item: 'smile',
+                confidence: 0.75,
+                timestamp: Date.now()
+            };
+            
+            petSystem.handleDetection(detection);
+            
+            const timeUpdated = petSystem.petState.lastInteractionTime >= beforeTime;
+            
+            addResult(
+                `Test 4: Last interaction time updated - ${timeUpdated ? 'Yes' : 'No'}`,
+                timeUpdated
+            );
+        }
+
+        async function testMoodRecalculation() {
+            // Set up state where interaction will change mood
+            petSystem.updatePetState({
+                stats: {
+                    hunger: 30,
+                    happiness: 65,
+                    cleanliness: 70,
+                    health: 70
+                }
+            });
+            
+            const initialMood = petSystem.petState.mood;
+            
+            const detection = {
+                type: 'gesture',
+                item: 'hug',
+                confidence: 0.9,
+                timestamp: Date.now()
+            };
+            
+            petSystem.handleDetection(detection);
+            
+            // Happiness should now be 80, triggering happy mood
+            const moodChanged = petSystem.petState.mood === 'happy';
+            
+            addResult(
+                `Test 5: Mood recalculated - ${initialMood} → ${petSystem.petState.mood} (expected 'happy')`,
+                moodChanged
+            );
+        }
+
+        async function testStatePersistence() {
+            const currentAge = petSystem.petState.age;
+            
+            const detection = {
+                type: 'expression',
+                item: 'kiss',
+                confidence: 0.8,
+                timestamp: Date.now()
+            };
+            
+            petSystem.handleDetection(detection);
+            
+            // Check if state was saved to localStorage
+            const savedState = JSON.parse(localStorage.getItem('ai-vision-pet-state'));
+            const stateSaved = savedState !== null && savedState.age === currentAge;
+            
+            addResult(
+                `Test 6: State persisted after interaction - ${stateSaved ? 'Yes' : 'No'}`,
+                stateSaved
+            );
+        }
+
+        function addResult(message, passed) {
+            testResults.push({ message, passed });
+        }
+
+        function displayResults() {
+            const resultsDiv = document.getElementById('results');
+            let html = '<h3>Test Summary</h3>';
+            
+            const passed = testResults.filter(r => r.passed).length;
+            const total = testResults.length;
+            
+            html += `<p><strong>${passed}/${total} tests passed</strong></p>`;
+            
+            testResults.forEach(result => {
+                const className = result.passed ? 'pass' : 'fail';
+                html += `<div class="test-result ${className}">${result.message}</div>`;
+            });
+            
+            resultsDiv.innerHTML = html;
+        }
+
+        function displayPetState() {
+            if (!petSystem || !petSystem.petState) return;
+            
+            const state = petSystem.petState;
+            const stateDiv = document.getElementById('stateDisplay');
+            
+            stateDiv.innerHTML = `
+                <div class="stat-display"><strong>Hunger:</strong> ${state.stats.hunger}</div>
+                <div class="stat-display"><strong>Happiness:</strong> ${state.stats.happiness}</div>
+                <div class="stat-display"><strong>Cleanliness:</strong> ${state.stats.cleanliness}</div>
+                <div class="stat-display"><strong>Health:</strong> ${state.stats.health}</div>
+                <div class="stat-display"><strong>Age:</strong> ${state.age}</div>
+                <div class="stat-display"><strong>Mood:</strong> ${state.mood}</div>
+                <div class="stat-display"><strong>Evolution Stage:</strong> ${state.evolutionStage}</div>
+            `;
+        }
+
+        window.clearResults = function() {
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('stateDisplay').innerHTML = '';
+            testResults = [];
+            localStorage.clear();
+            if (petSystem) {
+                petSystem.shutdown();
+                petSystem = null;
+            }
+        };
+    </script>
+</body>
+</html>
